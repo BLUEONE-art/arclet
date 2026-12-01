@@ -1,9 +1,9 @@
 {
-  "name": "chrome-light-sidebar",
-  "version": "0.17.10",
+  "name": "arclet",
+  "version": "0.17.11",
   "private": true,
   "type": "module",
-  "description": "A lightweight Chrome tab and bookmark sidebar with hover expansion and on-demand group search.",
+  "description": "Arc-inspired sidebar experiences in Chrome: hover tabs, focused groups and on-demand search.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "engines": { "node": ">=20" },
   "scripts": {

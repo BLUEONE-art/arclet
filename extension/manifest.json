@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "轻工作区 · 自绘侧栏预览",
-  "version": "0.17.10",
-  "description": "自绘56px图标侧栏，悬停展开、分组搜索和按需打开；顶部原生标签栏保留。",
+  "name": "Arclet 小弧 · Arc 风格侧栏",
+  "version": "0.17.11",
+  "description": "把 Arc 风格侧栏带到 Chrome：悬停展开、跨组搜索、最近优先、按需开页和书签管理。顶部标签栏保留。",
   "minimum_chrome_version": "128",
   "chrome_url_overrides": { "newtab": "newtab.html" },
   "permissions": [
