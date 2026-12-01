@@ -1,0 +1,13 @@
+import { spawnSync } from 'node:child_process';
+import { mkdir, rm, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const project = fileURLToPath(new URL('../', import.meta.url));
+const { version } = JSON.parse(await readFile(path.join(project, 'dist/manifest.json'), 'utf8'));
+const output = path.join(project, 'artifacts/chrome-light-sidebar-' + version + '.zip');
+await mkdir(path.dirname(output), { recursive: true });
+await rm(output, { force: true });
+const result = spawnSync('zip', ['-q', '-r', output, '.'], { cwd: path.join(project, 'dist'), stdio: 'inherit' });
+if (result.error) throw result.error;
+if (result.status !== 0) process.exit(result.status || 1);
+console.log(output);

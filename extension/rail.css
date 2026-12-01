@@ -1,0 +1,164 @@
+:host {
+  all: initial;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+.ws-drawn {
+  --surface: #f0e9ed;
+  --text: #40313b;
+  --muted: #92848d;
+  --hover: rgba(79, 47, 65, .065);
+  --line: rgba(79, 47, 65, .085);
+  --accent: #886b7e;
+  width: 100%;
+  height: 100vh !important;
+  max-height: 100vh;
+  overflow: hidden;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  box-shadow: none;
+}
+/* Keep one 260px content canvas. Only its clip and the shared page offset move;
+   icon positions and row geometry never jump when compact changes. */
+.ws-drawn .ws-header,
+.ws-drawn .ws-tree,
+.ws-drawn .ws-status { width: 259px; flex-shrink: 0; }
+.ws-drawn .ws-header { padding: 6px 14px; gap: 6px; min-height: 40px; }
+.rail-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rail-mark:hover { color: var(--text); background: var(--hover); }
+.ws-drawn .ws-icon-button { font-size: 18px !important; color: var(--muted); }
+.ws-drawn .ws-tree { padding: 2px 6px 8px; scrollbar-width: thin; }
+.ws-drawn .ws-tab,
+.ws-drawn .ws-folder { padding: 7px 10px; gap: 9px; min-height: 38px; border-radius: 7px; }
+.ws-drawn .ws-folder-icon { color: var(--accent); width: 21px; }
+.ws-drawn .ws-folder-name { font-weight: 500; }
+.ws-drawn .ws-group { padding-left: 0; }
+.ws-drawn .ws-group-head { padding: 0 0 0 min(calc(var(--depth, 0) * 18px), 72px); border-radius: 7px; }
+.ws-drawn .ws-group-tabs { padding-left: min(calc((var(--depth, 0) + 1) * 18px), 90px); }
+.ws-drawn.is-compact .ws-group-head,
+.ws-drawn.is-compact .ws-group-tabs { padding-left: 0; }
+.ws-drawn .ws-group .ws-group { padding-left: 0; }
+.ws-drawn .ws-pinned { padding-bottom: 6px; margin-bottom: 6px; }
+.ws-drawn .ws-group-search { margin-right: 6px; }
+.ws-drawn .ws-group-head:hover .ws-group-search,
+.ws-drawn .ws-group-head:focus-within .ws-group-search { opacity: .65; }
+.ws-drawn .ws-tab-title,
+.ws-drawn .ws-folder-name,
+.ws-drawn .ws-group-search,
+.ws-drawn .ws-header > .ws-icon-button,
+.ws-drawn .ws-status {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 150ms ease, transform 220ms cubic-bezier(.22,1,.36,1);
+}
+.ws-drawn .ws-group-search { opacity: 0; }
+.ws-drawn.is-compact .ws-tab-title,
+.ws-drawn.is-compact .ws-folder-name,
+.ws-drawn.is-compact .ws-group-search,
+.ws-drawn.is-compact .ws-header > .ws-icon-button,
+.ws-drawn.is-compact .ws-status {
+  opacity: 0;
+  transform: translateX(4px);
+  pointer-events: none;
+}
+.ws-drawn.is-compact .ws-other { visibility: hidden; }
+.ws-drawn .ws-tab,
+.ws-drawn .ws-group-head,
+.ws-drawn .ws-result,
+.ws-drawn .ws-icon-button,
+.rail-mark { transition: background-color 120ms ease, color 120ms ease; }
+.ws-drawn .ws-status { font-size: 10px; max-height: 32px; overflow: hidden; }
+.ws-drawn .ws-hover {
+  /* Native top-layer popover: outside the rail's clipping, without a full-page
+     backdrop or a host that intercepts clicks on the website. */
+  position: fixed;
+  inset: auto;
+  right: auto;
+  width: 282px;
+  min-height: 0;
+  max-height: min(420px, calc(100vh - 16px));
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: #faf7f9;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(45, 31, 40, .16);
+  opacity: 1;
+  transform: translateY(0);
+  transform-origin: top left;
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(.22,1,.36,1);
+  animation: rail-search-in 180ms cubic-bezier(.22,1,.36,1);
+}
+.ws-drawn .ws-hover::backdrop { background: transparent; pointer-events: none; }
+.ws-drawn .ws-group-head.is-search-target { background: var(--hover); }
+.ws-drawn .ws-hover-head,
+.ws-drawn .ws-actions { flex-shrink: 0; }
+.ws-drawn .ws-results { overscroll-behavior: contain; }
+@keyframes rail-search-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ws-drawn .ws-hover.is-closing { opacity: 0; transform: translateY(-3px); pointer-events: none; }
+.ws-drawn .ws-hover-head { padding: 5px 6px 5px 9px; }
+.ws-drawn .ws-hover:focus-within { border-color: rgba(136,107,126,.3); }
+.ws-drawn .ws-search { font-size: 12px !important; height: 29px; }
+.ws-drawn .ws-actions { padding: 4px 8px; }
+.ws-drawn .ws-result { min-height: 49px; padding: 7px 9px; }
+.ws-drawn .ws-result-detail { display: block; color: var(--muted); font-size: 10px; }
+.ws-drawn .ws-search-hint { display: none; }
+.ws-drawn .ws-folder:focus-visible,
+.ws-drawn .ws-tab:focus-visible { outline: 2px solid var(--accent); }
+@media (prefers-color-scheme: dark) {
+  .ws-drawn {
+    --surface: #282529;
+    --text: #e6dfe4;
+    --muted: #a2959f;
+    --hover: rgba(225,207,219,.075);
+    --line: rgba(225,207,219,.08);
+    --accent: #baa1b2;
+  }
+  .ws-drawn .ws-hover { background: #302c31; }
+}
+/* Tab controls only appear on hover or keyboard focus; never nested buttons. */
+.ws-drawn .ws-tab-row { display: flex; position: relative; width: 100%; border-radius: 7px; align-items: center; }
+.ws-drawn .ws-tab-row:hover,
+.ws-drawn .ws-tab-row.is-active { background: var(--hover); }
+.ws-drawn .ws-tab-row .ws-tab { min-width: 0; flex: 1; width: auto; background: none; }
+.ws-drawn .ws-tab-close { flex: 0 0 24px; width: 24px; height: 26px; margin-right: 5px; border: 0; border-radius: 5px; background: none; color: var(--muted); opacity: 0; pointer-events: none; cursor: pointer; }
+.ws-drawn .ws-tab-row:hover .ws-tab-close,
+.ws-drawn .ws-tab-row:focus-within .ws-tab-close { opacity: 1; pointer-events: auto; }
+.ws-drawn .ws-tab-close:hover { background: var(--hover); color: var(--text); }
+.ws-drawn.is-compact .ws-tab-close { visibility: hidden; }
+.ws-drawn .ws-tab-row.is-dragging { opacity: .4; }
+.ws-drawn .is-drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.ws-drawn .ws-group-head.is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ws-drawn .ws-global-search { margin-left: auto; display: grid; place-items: center; }
+/* Live Chrome pins occupy the fixed bar. Saved launchers are a separate,
+   closed-by-default section, not another copy of the same icon strip. */
+.ws-saved-favorites { margin: 3px 0 6px; }
+.ws-drawn .ws-saved-favorites .ws-favorites { padding-left: 18px; }
+.ws-drawn.is-compact .ws-saved-favorites .ws-favorites { padding-left: 0; }
+.ws-favorites { display:flex; flex-direction:column; width:100%; gap:0; padding:0; }
+.ws-drawn .ws-favorite { display:flex; align-items:center; min-height:38px; width:100%; padding:7px 10px; gap:9px; border:0; border-radius:7px; background:transparent; color:var(--text); text-align:left; }
+.ws-drawn .ws-favorite:hover,.ws-drawn .ws-favorite.is-active { background:var(--hover); }
+.ws-drawn .ws-favorite:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.ws-selection-bar,.ws-undo-bar { display:flex; align-items:center; gap:5px; padding:6px 10px; width:259px; flex-shrink:0; font-size:11px; border-bottom:1px solid var(--line); }
+.ws-selection-count,.ws-undo-bar span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ws-drawn.is-compact .ws-selection-bar,.ws-drawn.is-compact .ws-undo-bar { display:none; }
+.ws-drawn .ws-tab-row.is-selected { background:rgba(136,107,126,.2); outline:1px solid var(--accent); outline-offset:-1px; }
+.ws-peek-tabs { border-left:1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  .ws-drawn * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

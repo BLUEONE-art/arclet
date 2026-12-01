@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "轻工作区 · 自绘侧栏预览",
+  "version": "0.17.10",
+  "description": "自绘56px图标侧栏，悬停展开、分组搜索和按需打开；顶部原生标签栏保留。",
+  "minimum_chrome_version": "128",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "permissions": [
+    "search",
+    "bookmarks",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "favicon",
+    "sidePanel",
+    "scripting",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "开启/关闭自绘标签侧栏"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "commands": {
+    "open-directory-panel": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "description": "开启或关闭自绘侧栏预览"
+    },
+    "global-search": {
+      "suggested_key": { "default": "Ctrl+Shift+K", "mac": "Command+Shift+K" },
+      "description": "全局搜索页面与标签命令"
+    }
+  },
+  "web_accessible_resources": [{
+    "resources": ["_favicon/*"],
+    "matches": ["http://*/*", "https://*/*"]
+  }],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

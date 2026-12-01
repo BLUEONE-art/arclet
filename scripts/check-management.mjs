@@ -1,0 +1,83 @@
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, cp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+const root = await mkdtemp(path.join(tmpdir(), 'sidebar-manage-test-')), extension = path.join(root, 'extension');
+await cp('dist', extension, { recursive: true });
+const manifest = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8'));
+manifest.host_permissions = ['http://127.0.0.1/*']; await writeFile(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
+await build({ entryPoints: ['extension/drawn.mjs'], outfile: path.join(extension, 'drawn.js'), bundle: true, minify: true, format: 'iife', target: 'chrome128', loader: { '.css': 'text' }, define: { __LIGHT_RAIL_TEST_OPEN__: 'true' } });
+const server = http.createServer((_req, res) => { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end('<!doctype html><title>独立管理测试</title><style>body{margin:0;background:#fafbfc;font:16px -apple-system}main{padding:80px 40px}</style><main><h1>分组管理测试</h1><p>只操作临时测试书签，不操作用户数据。</p></main>'); });
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const origin = 'http://127.0.0.1:' + server.address().port;
+let context;
+try {
+  context = await chromium.launchPersistentContext(path.join(root, 'profile'), { headless: true, viewport: { width: 1280, height: 820 }, executablePath: process.env.BOOKMARK_CHROMIUM_EXECUTABLE, args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension] });
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker'), id = new URL(worker.url()).hostname;
+  const control = await context.newPage(); await control.goto('chrome-extension://' + id + '/popup.html');
+  const f = await worker.evaluate(async origin => {
+    const a = await chrome.bookmarks.create({ parentId: '1', title: '开发' }), b = await chrome.bookmarks.create({ parentId: '1', title: '运维' });
+    const alpha = await chrome.bookmarks.create({ parentId: a.id, title: 'Alpha', url: origin + '/alpha' });
+    await chrome.bookmarks.create({ parentId: a.id, title: 'Beta', url: origin + '/beta' });
+    return { a: a.id, b: b.id, alpha: alpha.id };
+  }, origin);
+  const start = await context.newPage(); await start.goto(origin + '/start');
+  const tab = await worker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]);
+  await control.evaluate(windowId => chrome.runtime.sendMessage({ type: 'drawnEnable', windowId }), tab.windowId);
+  const folder = name => start.getByRole('button', { name: '分组 ' + name, exact: true });
+  const menu = name => start.getByRole('menuitem', { name, exact: true });
+  const right = async name => { await start.locator('.rail-mark').hover(); await folder(name).click({ button: 'right' }); };
+  const edit = async value => { await start.getByRole('textbox', { name: '管理名称' }).fill(value); await start.getByRole('button', { name: '保存', exact: true }).click(); await start.locator('.ws-context-menu').waitFor({ state: 'hidden' }); };
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await right('开发');
+  await menu('新建子分组…').waitFor();
+  const geometry = await start.locator('.ws-context-menu').boundingBox(); assert.ok(geometry.x < 260 && geometry.width <= 280);
+  assert.equal(await start.locator('.ws-command:visible').count(), 0);
+  await start.waitForFunction(() => document.querySelector('#light-drawn-sidebar').getBoundingClientRect().width === 260 && getComputedStyle(document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector('.ws-context-menu')).opacity === '1');
+  await start.screenshot({ path: `artifacts/group-menu-${manifest.version}.png` });
+  await start.setViewportSize({ width: 420, height: 320 });
+  await start.waitForFunction(() => { const bounds = document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector('.ws-context-menu').getBoundingClientRect(); return bounds.x >= 0 && bounds.right <= innerWidth && bounds.y >= 0 && bounds.bottom <= innerHeight; });
+  const smallBounds = await start.locator('.ws-context-menu').boundingBox(); assert.ok(smallBounds.x >= 0 && smallBounds.x + smallBounds.width <= 420 && smallBounds.y >= 0 && smallBounds.y + smallBounds.height <= 320);
+  await start.setViewportSize({ width: 1280, height: 820 });
+  await menu('复制全部链接').click(); await start.locator('.ws-context-menu').waitFor({ state: 'hidden' });
+  assert.equal(await start.evaluate(() => navigator.clipboard.readText()), origin + '/alpha\n' + origin + '/beta');
+  await right('开发'); await menu('重命名…').click(); await edit('研发'); await folder('研发').waitFor();
+  assert.equal(await worker.evaluate(async id => (await chrome.bookmarks.get(id))[0].title, f.a), '研发');
+  await right('研发'); await menu('新建子分组…').click(); await edit('发版'); await folder('发版').waitFor();
+  const child = await worker.evaluate(async id => (await chrome.bookmarks.getChildren(id)).find(n => n.title === '发版'), f.a); assert.ok(child);
+  await right('研发'); await menu('更改图标与颜色…').click(); await start.getByRole('button', { name: '图标 database', exact: true }).click(); await start.getByRole('button', { name: '颜色 blue', exact: true }).click(); await menu('保存图标').click();
+  await start.waitForFunction(id => document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector(`[data-scope="f:${id}"] .ws-folder-icon`).dataset.color === 'blue', f.a);
+  await right('研发'); await menu('复制分组…').click(); await edit('研发副本'); await folder('研发副本').waitFor();
+  const copy = await worker.evaluate(async () => (await chrome.bookmarks.getChildren('1')).find(n => n.title === '研发副本')); assert.ok(copy);
+  const contents = await worker.evaluate(async id => chrome.bookmarks.getSubTree(id), copy.id);   assert.equal(contents[0].children.length, 3);
+  const copiedChild = contents[0].children.find(node => node.title === '发版'); assert.ok(copiedChild);
+  if (await folder('研发副本').getAttribute('aria-expanded') !== 'true') await folder('研发副本').click();
+  await start.waitForFunction(scope => document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector(`[data-scope="${scope}"] .ws-group`) !== null, 'f:' + copy.id);
+  assert.equal(await start.locator(`.ws-group[data-scope="f:${copy.id}"] .ws-group[data-scope="f:${copiedChild.id}"]`).count(), 1);
+  await right('研发副本'); await menu('移动到…').click(); await start.getByRole('textbox', { name: '搜索目标分组' }).fill('运维'); await menu('书签栏 / 运维').click();
+  await start.waitForFunction(scope => document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector(`[data-scope="${scope}"]`) !== null, 'f:' + copy.id);
+  await control.waitForFunction(async data => (await chrome.bookmarks.get(data.id))[0].parentId === data.parentId, { id: copy.id, parentId: f.b });
+  assert.equal(await worker.evaluate(async id => (await chrome.bookmarks.get(id))[0].parentId, copy.id), f.b);
+  // Drag group head reorders Chrome bookmark folders; shift drop is nested movement.
+  await folder('运维').locator('..').dragTo(folder('研发').locator('..'));
+  await control.waitForFunction(async ids => { const children = await chrome.bookmarks.getChildren('1'); return children.find(n => n.id === ids.b).index < children.find(n => n.id === ids.a).index; }, f, { timeout: 5000 });
+  // Open just Alpha, then manage the actual tab through its local menu.
+  await start.getByRole('button', { name: '搜索分组 研发', exact: true }).click(); await start.getByRole('searchbox', { name: '搜索此分组' }).fill('Alpha'); await start.getByRole('button', { name: '打开单页 Alpha', exact: true }).click();
+  const alpha = context.pages().find(p => p.url() === origin + '/alpha') || await context.waitForEvent('page'); await alpha.waitForLoadState(); await alpha.locator('#light-drawn-sidebar').waitFor();
+  await alpha.locator('.rail-mark').hover(); await alpha.getByRole('button', { name: '切换工作页 Alpha', exact: true }).click({ button: 'right' });
+  await alpha.getByRole('menuitem', { name: '重命名显示名…', exact: true }).click(); await alpha.getByRole('textbox', { name: '管理名称' }).fill('控制台'); await alpha.getByRole('button', { name: '保存', exact: true }).click(); await alpha.locator('.ws-context-menu').waitFor({ state: 'hidden' }); await alpha.getByRole('button', { name: '切换工作页 控制台', exact: true }).waitFor();
+  await alpha.getByRole('button', { name: '切换工作页 控制台', exact: true }).click({ button: 'right' }); await alpha.getByRole('menuitem', { name: '移动到分组…', exact: true }).click(); await alpha.getByRole('textbox', { name: '搜索目标分组' }).fill('运维'); await alpha.getByRole('menuitem', { name: '书签栏 / 运维', exact: true }).click();
+  try { await alpha.waitForFunction(id => document.querySelector('#light-drawn-sidebar').shadowRoot.querySelector(`[data-scope="f:${id}"] .ws-tab-title`)?.textContent === '控制台', f.b, { timeout: 5000 }); }
+  catch (error) { console.log(await alpha.locator('.ws-menu-status').textContent()); console.log(await alpha.locator('.ws-status').textContent()); console.log(await alpha.locator(`.ws-group[data-scope="f:${f.b}"] .ws-tab-title`).allTextContents()); console.log(await worker.evaluate(async id => chrome.bookmarks.get(id), f.alpha)); console.log(await worker.evaluate(() => chrome.storage.session.get(['folderGroups', 'workspacePages']))); throw error; }
+  assert.equal(await worker.evaluate(async id => (await chrome.bookmarks.get(id))[0].parentId, f.alpha), f.b);
+  await alpha.getByRole('button', { name: '切换工作页 控制台', exact: true }).click({ button: 'right' });
+  await alpha.getByRole('menuitem', { name: '删除书签（保留网页）', exact: true }).click();
+  assert.equal((await worker.evaluate(() => chrome.tabs.query({}))).filter(t => t.url === origin + '/alpha').length, 1);
+  await alpha.getByRole('button', { name: '分组 研发', exact: true }).click({ button: 'right' }); await alpha.getByRole('menuitem', { name: '删除书签分组（保留网页）', exact: true }).click();
+  assert.equal((await worker.evaluate(() => chrome.tabs.query({}))).filter(t => t.url === origin + '/alpha').length, 1);
+  await alpha.getByRole('button', { name: '新建书签分组' }).click(); await alpha.getByRole('textbox', { name: '管理名称' }).fill('全新分组'); await alpha.getByRole('button', { name: '保存', exact: true }).click(); await alpha.getByRole('button', { name: '分组 全新分组', exact: true }).waitFor();
+  await writeFile(`artifacts/management-validation-${manifest.version}.json`, JSON.stringify({ version: manifest.version, checks: ['local context menu near pointer, not command palette', 'rename synchronizes Chrome bookmark', 'empty nested folder visible', 'icon/color persisted', 'duplicate includes tree without opening pages', 'folder move and real drag bookmark order', 'tab local display rename', 'tab move synchronizes bookmark and only moves one tab', 'delete bookmark and folder never close work tab', 'create root group from plus button'], note: 'Isolated disposable profile. No user bookmarks or work tabs changed.' }, null, 2));
+  console.log('分组/书签/标签管理真实扩展验证通过');
+} finally { await context?.close(); await new Promise(resolve => server.close(resolve)); await rm(root, { recursive: true, force: true }); }

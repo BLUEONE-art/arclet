@@ -1,0 +1,31 @@
+{
+  "name": "chrome-light-sidebar",
+  "version": "0.17.10",
+  "private": true,
+  "type": "module",
+  "description": "A lightweight Chrome tab and bookmark sidebar with hover expansion and on-demand group search.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "package": "npm run build && node scripts/package.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "check:pins": "node scripts/check-pins.mjs",
+    "check:jitter": "node scripts/check-jitter.mjs",
+    "check:drawn": "node scripts/check-drawn.mjs",
+    "check:startup": "node scripts/check-startup.mjs",
+    "check:paint": "node scripts/check-paint-motion.mjs",
+    "check:hover": "node scripts/check-hover-motion.mjs",
+    "check:newpage": "node scripts/check-newpage-layout.mjs",
+    "check:arc-core": "node scripts/check-arc-core.mjs",
+    "check:actions": "node scripts/check-actions.mjs",
+    "check:management": "node scripts/check-management.mjs",
+    "check:tree": "node scripts/check-tree.mjs",
+    "check:newtab": "node scripts/check-newtab.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.65.1"
+  }
+}

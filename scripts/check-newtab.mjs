@@ -1,0 +1,86 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, cp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+const root = await mkdtemp(path.join(tmpdir(), 'sidebar-newtab-test-')), extension = path.join(root, 'extension');
+await cp('dist', extension, { recursive: true });
+const manifest = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8'));
+const server = http.createServer((request, response) => { response.setHeader('Content-Type', 'text/html; charset=utf-8'); response.end('<!doctype html><title>' + request.url + '</title><h1>独立新标签搜索测试</h1>'); });
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+let context;
+try {
+  context = await chromium.launchPersistentContext(path.join(root, 'profile'), { headless: true, executablePath: process.env.BOOKMARK_CHROMIUM_EXECUTABLE, viewport: { width: 1440, height: 900 }, args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension] });
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker'), id = new URL(worker.url()).hostname;
+  const control = await context.newPage(); await control.goto('chrome-extension://' + id + '/popup.html');
+  await worker.evaluate(async origin => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '生产' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Alpha', url: origin + '/alpha' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Beta', url: origin + '/beta' });
+  }, origin);
+  const alpha = await context.newPage(); await alpha.goto(origin + '/alpha');
+  const tabs = () => worker.evaluate(() => chrome.tabs.query({}));
+  const openNew = async () => {
+    const page = await context.newPage(); await page.goto('chrome://newtab/');
+    await page.getByRole('combobox', { name: '全局搜索或命令' }).waitFor();
+    await page.waitForFunction(() => document.querySelector('#search-host').shadowRoot.querySelectorAll('.ws-command-result').length > 0);
+    return page;
+  };
+  const base = (await tabs()).length;
+  let page = await openNew();
+  assert.equal((await tabs()).length, base + 1);
+  assert.equal(await page.locator('.ws-command-result.is-selected').count(), 1);
+  const input = page.getByRole('combobox', { name: '全局搜索或命令' });
+  await input.click(); await input.fill('Alpha');
+  await page.getByRole('button', { name: '跳转 Alpha', exact: true }).waitFor();
+  await page.getByRole('button', { name: '网页搜索 Alpha', exact: true }).waitFor();
+  await page.screenshot({ path: `artifacts/arc-newtab-${manifest.version}.png` });
+  const closed = page.waitForEvent('close'); await input.press('Enter'); await closed;
+  assert.equal((await tabs()).length, base);
+  assert.equal((await tabs()).filter(tab => tab.url === origin + '/alpha').length, 1);
+  page = await openNew();
+  await page.getByRole('combobox', { name: '全局搜索或命令' }).fill('Beta');
+  await page.getByRole('button', { name: '跳转 Beta', exact: true }).click();
+  await page.waitForURL(origin + '/beta');
+  assert.equal((await tabs()).length, base + 1);
+  assert.equal((await tabs()).filter(tab => tab.url === origin + '/beta').length, 1);
+  page = await openNew();
+  await page.getByRole('combobox', { name: '全局搜索或命令' }).fill(origin + '/direct?q=1#detail');
+  await page.getByRole('button', { name: '打开网址 ' + origin + '/direct?q=1#detail', exact: true }).click();
+  await page.waitForURL(origin + '/direct?q=1#detail');
+  assert.equal((await tabs()).length, base + 2);
+  // A stale/fabricated reuse flag from an ordinary extension page cannot modify a work tab.
+  const reject = await control.evaluate(async () => chrome.runtime.sendMessage({ type: 'dismissSearchPage' }));
+  assert.equal(reject.ok, false);
+  const previousAlpha = (await tabs()).find(tab => tab.url === origin + '/alpha').id;
+  await alpha.bringToFront();
+  await worker.evaluate(id => chrome.tabs.update(id, { active: true }), previousAlpha);
+  page = await openNew();
+  await page.getByRole('combobox', { name: '全局搜索或命令' }).fill('>');
+  await page.getByRole('button', { name: '执行 重命名', exact: true }).waitFor();
+  const snapshot = await page.evaluate(() => chrome.runtime.sendMessage({ type: 'snapshot' }));
+  assert.equal(snapshot.value.context.commandTabId, previousAlpha);
+  await page.getByRole('combobox', { name: '全局搜索或命令' }).fill('ordinary newtab search');
+  await page.getByRole('button', { name: '网页搜索 ordinary newtab search', exact: true }).waitFor();
+  // Inspect the chrome.search dispatch, without sending fixture text to any external engine.
+  await worker.evaluate(() => { globalThis.searchCalls = []; chrome.search.query = async args => { globalThis.searchCalls.push(args); }; });
+  await page.getByRole('combobox', { name: '全局搜索或命令' }).press('Enter');
+  const searches = await worker.evaluate(() => globalThis.searchCalls);
+  assert.equal(searches.length, 1); assert.equal(searches[0].text, 'ordinary newtab search');
+  const tab = (await tabs()).find(tab => tab.id === searches[0].tabId); assert.ok(tab); assert.equal((await tabs()).length, base + 3);
+  // Re-open the same search page and check type-after-arrow, Enter selected option and Esc cleanup.
+  await page.reload(); await page.getByRole('combobox', { name: '全局搜索或命令' }).waitFor();
+  await page.waitForFunction(() => document.querySelector('#search-host').shadowRoot.querySelectorAll('.ws-command-result').length > 1);
+  const keys = page.getByRole('combobox', { name: '全局搜索或命令' }); await keys.click(); await keys.press('ArrowDown');
+  assert.equal(await keys.evaluate(node => node === node.getRootNode().activeElement), true);
+  assert.equal(await page.locator('.ws-command-result.is-selected').count(), 1);
+  await keys.fill('javascript:alert(1)');
+  await page.getByText('仅支持 HTTP/HTTPS 网址，不执行脚本或本地文件').waitFor();
+  assert.equal(await page.locator('.ws-command-result').count(), 0);
+  const escapeClose = page.waitForEvent('close'); await keys.press('Escape'); await escapeClose;
+  assert.equal((await tabs()).length, base + 2);
+  await writeFile(`artifacts/newtab-validation-${manifest.version}.json`, JSON.stringify({ version: manifest.version, checks: ['Chrome newtab override loads search page', 'first result pink selected', 'existing tab reused and only search tab removed', 'bookmark opens in same search tab', 'direct URL preserves query and hash without extra tab', 'unsafe schemes rejected', 'ordinary extension page cannot dismiss search page', 'newtab command targets previous ordinary tab', 'default search chrome.search dispatch to own search tab (external request mocked)', 'arrow selection keeps typing focus', 'Escape closes only search tab'], note: 'Disposable profile. Native Cmd+T and omnibox focus require separate GUI verification. Default engine dispatch checked without external search request.' }, null, 2));
+  console.log('Arc式新标签页搜索真实扩展验证通过');
+} finally { await context?.close(); await new Promise(resolve => server.close(resolve)); await rm(root, { recursive: true, force: true }); }

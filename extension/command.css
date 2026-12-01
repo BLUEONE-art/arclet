@@ -1,0 +1,44 @@
+.ws-command {
+  --command-bg: #f8f8f8; --command-text: #303133; --command-muted: #949497; --command-line: #dedde0; --command-accent: #cf70ad;
+  position: fixed; inset: auto; top: max(24px, 10vh); left: 50%; translate: -50% 0;
+  width: min(780px, calc(100vw - 40px)); max-height: min(620px, calc(90vh - 24px));
+  margin: 0; padding: 10px; border: 1px solid rgba(58,55,60,.25); border-radius: 18px;
+  background: var(--command-bg); color: var(--command-text); box-shadow: 0 24px 64px rgba(20,17,23,.24);
+  display: flex; flex-direction: column; overflow: hidden; font: 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  animation: command-enter 170ms cubic-bezier(.22,1,.36,1);
+}
+.ws-command[hidden] { display: none; }
+.ws-command::backdrop { background: transparent; pointer-events: none; }
+.ws-command *, .ws-command *::before, .ws-command *::after { box-sizing: border-box; font: inherit; }
+.ws-command button { color: inherit; cursor: pointer; }
+.ws-command svg { width: 100%; height: 100%; }
+.ws-command-head { display: flex; align-items: center; padding: 9px 10px 20px; margin: 0 2px 6px; gap: 14px; border-bottom: 1px solid var(--command-line); flex-shrink: 0; }
+.ws-command-search-icon { display: block; width: 23px; height: 23px; flex: 0 0 23px; color: var(--command-text); }
+.ws-command-input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; color: inherit; font-size: 21px; font-weight: 500; }
+.ws-command-input::placeholder { color: #858588; opacity: 1; }
+.ws-command-input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.ws-command-close { border: 0; background: transparent; color: var(--command-muted) !important; border-radius: 6px; width: 26px; height: 26px; padding: 0; font-size: 22px !important; opacity: 0; }
+.ws-command:hover .ws-command-close,.ws-command-close:focus-visible { opacity: 1; }
+.ws-command-close:hover { background: #e9e8eb; }
+.ws-command-results { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0; scrollbar-width: thin; }
+.ws-command-result { display: flex; align-items: center; gap: 12px; border: 0; background: transparent; border-radius: 9px; width: 100%; min-height: 52px; padding: 9px 12px; text-align: left; margin: 0 0 3px; }
+.ws-command-result.is-selected { background: var(--command-accent); color: #fff; outline: none; }
+.ws-command-result:focus-visible { outline: 2px solid var(--command-accent); outline-offset: -2px; }
+.ws-command-icon-wrap { display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px; border-radius: 5px; }
+.ws-command-result.is-selected .ws-command-icon-wrap { background: #fff; color: #68656e; }
+.ws-command-icon { display: block; width: 19px; height: 19px; object-fit: contain; }
+.ws-command-copy { min-width: 0; flex: 1; }
+.ws-command-title { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 550; line-height: 23px; }
+.ws-command-detail { display: block; color: var(--command-muted); font-size: 11px; line-height: 16px; }
+.ws-command-action { display: flex; align-items: center; gap: 10px; color: #9a999c; flex-shrink: 0; }
+.ws-command-action-label { font-size: 13px; font-weight: 500; }
+.ws-command-arrow { display: grid; place-items: center; width: 28px; height: 28px; padding: 5px; border-radius: 6px; background: #eae9eb; color: #77757a; }
+.ws-command-result.is-selected .ws-command-action,.ws-command-result.is-selected .ws-command-detail { color: #fff; }
+.ws-command-result.is-selected .ws-command-arrow { background: #fff; color: var(--command-accent); }
+.ws-command-status { color: var(--command-muted); font-size: 10px; padding: 8px 12px 1px; flex-shrink: 0; }
+.ws-command-empty { padding: 20px 12px; color: var(--command-muted); }
+.ws-command.is-newtab { top: max(40px, 14vh); max-height: min(620px, calc(86vh - 32px)); }
+@keyframes command-enter { from { opacity: 0; transform: translateY(-5px) scale(.99); } to { opacity: 1; transform: none; } }
+@media(max-width: 560px) { .ws-command { width: calc(100vw - 24px); padding: 7px; border-radius: 14px; } .ws-command-input { font-size: 18px; } .ws-command-action-label { display: none; } .ws-command-result { padding: 8px; } }
+@media(prefers-color-scheme: dark) { .ws-command { --command-bg: #29272b; --command-text: #f1eef2; --command-muted: #aaa4ad; --command-line: #464148; --command-accent: #b35c93; border-color: #625a65; } .ws-command-arrow { background: #3d383f; color: #b8b0ba; } .ws-command-close:hover { background: #403a43; } }
+@media(prefers-reduced-motion: reduce) { .ws-command { animation: none; } .ws-command * { transition: none !important; scroll-behavior: auto !important; } }
