@@ -67,7 +67,8 @@ export class WorkspaceSidebar {
       if (this.suspended || request !== this.request) return;
       if (this.dragging) { this.refreshAfterDrag = true; return; }
       this.snapshot = snapshot; this.model = workspaceModel(snapshot);
-      // Visiting one grouped page is not a request to import every tab in that group.
+      // Keep the active page's source alias only. Native group membership is
+      // projected directly from live tabs; no mass workspace-record import.
       const current = this.model.entries.find(entry => entry.tabs.some(tab => tab.id === snapshot.context.tabId));
       if (current && !snapshot.workspacePages?.some(record => record.tabId === snapshot.context.tabId && current.scopes.includes(record.scope)))
         this.bridge.visitWorkspace(current.key, snapshot.context.tabId).catch(error => { if (!this.suspended) this.status.textContent = error.message; });
@@ -210,6 +211,11 @@ export class WorkspaceSidebar {
     for (const tab of this.model.pinned) { const row = this.tabRow(tab); row.classList.add('ws-pin'); pinned.append(row); }
     if (pinned.childNodes.length) this.tree.append(pinned);
     if (this.favoriteSection.childNodes.length) this.tree.append(this.favoriteSection);
+    const counts = new Map();
+    const countOpen = entry => {
+      if (!counts.has(entry)) counts.set(entry, entry.tabs.length + entry.children.reduce((total, child) => total + countOpen(child), 0));
+      return counts.get(entry);
+    };
     const draw = (entry, depth = 0) => {
       const section = el('section', 'ws-group'); section.dataset.scope = entry.key; section.style.setProperty('--depth', depth);
       const head = el('div', 'ws-group-head'); const button = el('button', 'ws-folder'); button.type = 'button'; button.dataset.scope = entry.key;
@@ -217,6 +223,9 @@ export class WorkspaceSidebar {
       const open = !this.collapsed.has(entry.key); section.dataset.expanded = String(open);
       const folder = glyph('ws-folder-icon', 'folder'); folder.innerHTML = managementIcon(!entry.style?.icon || entry.style.icon === 'folder' ? open ? 'folder-open' : 'folder' : entry.style.icon); folder.dataset.color = entry.color || 'purple';
       button.append(folder, el('span', 'ws-folder-name', entry.title));
+      const count = countOpen(entry);
+      section.dataset.openCount = String(count);
+      if (count) { const badge = el('span', 'ws-group-count', String(count)); badge.setAttribute('aria-hidden', 'true'); button.append(badge); button.title = entry.title + ' · 已打开 ' + count + ' 页'; }
       button.onclick = () => {
         this.hideSearch(); const expanded = this.collapsed.has(entry.key);
         if (expanded) this.collapsed.delete(entry.key); else this.collapsed.add(entry.key);
@@ -370,9 +379,12 @@ export class WorkspaceSidebar {
     this.openSelected.disabled = !this.selected.size || this.opening;
   }
   async openOne(item) {
-    if (this.opening) return; this.opening = true; const scope = this.scope;
+    if (this.opening) return; this.opening = true; const scope = this.scope, peek = this.collapsed.has(scope);
+    // Selection feedback is local and immediate. Opening a discarded/remote page
+    // and bookkeeping may be slow, but must not keep the search card on screen.
+    this.hideSearch();
     try {
-      const options = { workspaceScope: scope, peek: this.collapsed.has(scope) };
+      const options = { workspaceScope: scope, peek };
       if (options.peek) await this.bridge.treeToggle?.(scope, false);
       if (item.type === 'tab') await this.bridge.visitWorkspace(scope, item.id, item.title, item.url, options.peek);
       const result = item.type === 'tab' ? await this.bridge.activate(item.id) : item.type === 'library' ?
@@ -385,7 +397,7 @@ export class WorkspaceSidebar {
   }
   async openMany() {
     if (this.opening || !this.selected.size) return; this.opening = true; const scope = this.scope;
-    const selected = [...this.selected.values()];
+    const selected = [...this.selected.values()]; this.hideSearch();
     try {
       const result = await this.bridge.openMany(selected.map(({ type, id, libraryId, folderId, groupId }) => ({ type, id, libraryId, folderId, groupId })));
       for (let i = 0; i < result.results.length; i++) {

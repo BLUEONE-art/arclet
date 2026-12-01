@@ -1,6 +1,6 @@
 {
   "name": "arclet",
-  "version": "0.17.11",
+  "version": "0.17.13",
   "private": true,
   "type": "module",
   "description": "Arc-inspired sidebar experiences in Chrome: hover tabs, focused groups and on-demand search.",
@@ -12,6 +12,9 @@
     "package": "npm run build && node scripts/package.mjs",
     "check:release": "node scripts/check-release.mjs",
     "check:pins": "node scripts/check-pins.mjs",
+    "check:dismiss": "node scripts/check-dismiss.mjs",
+    "check:live-tabs": "node scripts/check-live-tabs.mjs",
+    "check:transitions": "node scripts/check-layout-transitions.mjs",
     "check:jitter": "node scripts/check-jitter.mjs",
     "check:drawn": "node scripts/check-drawn.mjs",
     "check:startup": "node scripts/check-startup.mjs",

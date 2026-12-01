@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Arclet 小弧 · Arc 风格侧栏",
-  "version": "0.17.11",
+  "version": "0.17.13",
   "description": "把 Arc 风格侧栏带到 Chrome：悬停展开、跨组搜索、最近优先、按需开页和书签管理。顶部标签栏保留。",
   "minimum_chrome_version": "128",
   "chrome_url_overrides": { "newtab": "newtab.html" },

@@ -143,9 +143,13 @@ export function workspaceModel(snapshot) {
     remembered.get(record.tabId).add(record.scope);
   }
   const used = new Set(), recent = recentIndex(snapshot);
+  const nativeOwners = new Map(entries.flatMap(entry => entry.groupIds.map(id => [id, entry])));
   for (const entry of entries) {
-    entry.tabs = liveTabs.filter(tab => entry.scopes.some(scope => remembered.get(tab.id)?.has(scope)) ||
-      (tab.id === snapshot.context.tabId && entry.groupIds.includes(tab.groupId)));
+    // The Chrome tab list is the source of truth, including restored/background
+    // tabs never clicked through this extension. A remembered source is only a
+    // fallback for ungrouped tabs, not authority to undo an external group move.
+    entry.tabs = liveTabs.filter(tab => nativeOwners.has(tab.groupId) ? nativeOwners.get(tab.groupId) === entry :
+      entry.scopes.some(scope => remembered.get(tab.id)?.has(scope)));
     entry.tabs = entry.tabs.map(tab => {
       const record = snapshot.workspacePages?.find(record => record.tabId === tab.id && entry.scopes.includes(record.scope));
       return { ...tab, displayTitle: displayName(snapshot, tab) || entry.aliases.get(normalizeUrl(tab.url || tab.pendingUrl)) || record?.title || tab.title || tab.url,
@@ -201,7 +205,7 @@ export function workspaceModel(snapshot) {
   }
   const pinned = snapshot.tabs.filter(tab => tab.pinned && tab.windowId === snapshot.context.windowId).map(tab => ({ ...tab, displayTitle: displayName(snapshot, tab) || tab.title }));
   const value = { entries, roots, byScope, pinned,
-    other: liveTabs.filter(tab => !used.has(tab.id) && tab.groupId < 0).map(tab => ({ ...tab, displayTitle: displayName(snapshot, tab) || tab.title })).sort((a, b) => accessTime(b.lastAccessed) - accessTime(a.lastAccessed)) };
+    other: liveTabs.filter(tab => !used.has(tab.id)).map(tab => ({ ...tab, displayTitle: displayName(snapshot, tab) || tab.title })).sort((a, b) => accessTime(b.lastAccessed) - accessTime(a.lastAccessed)) };
   prepared.set(snapshot, value); return value;
 }
 

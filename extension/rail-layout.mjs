@@ -96,6 +96,11 @@ export function createRailLayout(host) {
     if (previous) { restore(node, previous); changed.delete(node); }
     const css = getComputedStyle(node), left = parseFloat(css.left);
     if (css.position !== 'fixed') return;
+    // CSSOM getComputedStyle(left) can expose a resolved static position even
+    // when both authored insets are auto. Such a fixed child follows its
+    // shifted static ancestor already; adding another margin offsets it twice.
+    const insets = node.computedStyleMap?.();
+    if (String(insets?.get('left')) === 'auto' && String(insets?.get('right')) === 'auto') return;
     // Fixed ancestors alone do NOT establish a fixed containing block; nested
     // fixed controls still need one viewport offset, never an inherited double.
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
@@ -134,9 +139,14 @@ export function createRailLayout(host) {
     if (motion) { motion.onfinish = null; motion.cancel(); motion = null; }
     host.style.setProperty('width','var(--light-drawn-offset,56px)','important');
   }
-  function resize(next, { animate = true, render = () => {}, settled = () => {} } = {}) {
+  function resize(next, { animate = true, render = () => {}, settled = () => {}, interrupt = false, capture = true } = {}) {
     if (stopped || ![56, 260].includes(next)) return;
-    if (transition) { queuedResize = { next, animate, render, settled }; return; }
+    if (transition && !interrupt) { queuedResize = { next, animate, render, settled, capture }; return; }
+    if (transition) {
+      transition.skipTransition(); transition = null; queuedResize = null;
+      root.removeAttribute('data-light-rail-transition'); motionStyle.remove();
+      for (const key of ['--light-motion-time', '--light-motion-dx', '--light-motion-clip-from', '--light-motion-clip-to']) offsetRule.style.removeProperty(key);
+    }
     const current = host.getBoundingClientRect().width;
     stopMotion();
     const commit = () => {
@@ -154,7 +164,7 @@ export function createRailLayout(host) {
       const box = node.getBoundingClientRect(), css = getComputedStyle(node);
       return box.width > 0 && box.height > 0 && css.visibility !== 'hidden' && css.display !== 'none';
     });
-    const canCapture = animated && typeof document.startViewTransition === 'function'
+    const canCapture = animated && capture && typeof document.startViewTransition === 'function'
       && !visibleSensitive
       && !document.getAnimations().some(item => item.effect?.pseudoElement?.startsWith('::view-transition'));
     if (canCapture) {
@@ -169,7 +179,7 @@ export function createRailLayout(host) {
       for (const [key,value] of Object.entries(variables)) offsetRule.style.setProperty(key,value);
       let committed = false;
       try {
-        const active = document.startViewTransition(() => { if (stopped) return; render(); commit(); committed = true; });
+        const active = document.startViewTransition(() => { if (stopped || transition !== active) return; render(); commit(); committed = true; });
         transition = active;
         active.ready.catch(() => {});
         active.finished.catch(() => {}).then(() => {
@@ -178,7 +188,7 @@ export function createRailLayout(host) {
           for (const key of Object.keys(variables)) offsetRule.style.removeProperty(key);
           if (!committed && !stopped) { render(); commit(); }
           const pending = queuedResize; queuedResize = null;
-          if (pending && !stopped && pending.next !== width) resize(pending.next,{animate:pending.animate,render:pending.render,settled:pending.settled});
+          if (pending && !stopped && pending.next !== width) resize(pending.next,{animate:pending.animate,render:pending.render,settled:pending.settled,capture:pending.capture});
           else if (!stopped) settled();
         });
         return;

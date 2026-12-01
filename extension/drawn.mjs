@@ -58,7 +58,7 @@ function mount() {
     // by capture, scrolling, or reconstructed DOM without any user movement.
     pointer = { x:event.clientX, y:event.clientY };
     if (document.visibilityState !== 'visible' || event.type !== 'pointermove') return;
-    if (pointerInside()) { clearTimeout(collapseTimer); if (!expanded) setExpanded(true); }
+    if (pointerInside()) { clearTimeout(collapseTimer); collapseTimer = null; if (!expanded) setExpanded(true); }
     else if (expanded) scheduleCollapse();
   };
   const scrolling = () => performance.now() < scrollUntil;
@@ -68,7 +68,7 @@ function mount() {
     // Unlike scroll/retarget events, wheel coordinates describe real input.
     if (event.type === 'wheel') pointer = { x:event.clientX, y:event.clientY };
     scrollUntil = performance.now() + 180;
-    clearTimeout(collapseTimer); clearTimeout(scrollTimer);
+    clearTimeout(collapseTimer); collapseTimer = null; clearTimeout(scrollTimer);
     layout?.interruptCapture();
     scrollTimer = setTimeout(() => {
       scrollUntil = 0;
@@ -107,32 +107,42 @@ function mount() {
   add.onclick = event => { palette.hide(false); menu.show(null, null, { x: event.clientX, y: event.clientY, createRoot: true }); }; header.insertBefore(add, search);
   const originalSearch = view.showSearch.bind(view);
   view.showSearch = (...args) => { setExpanded(true); originalSearch(...args); };
-  function setExpanded(value, animate = true) {
-    if (closed || scrolling()) return; clearTimeout(collapseTimer);
+  function setExpanded(value, animate = true, immediate = false) {
+    if (closed || !immediate && scrolling()) return; clearTimeout(collapseTimer); collapseTimer = null;
+    if (immediate) { clearTimeout(scrollTimer); scrollUntil = 0; }
     if (expanded === value) return;
     expanded = value;
     const render = () => root.classList.toggle('is-compact', !value);
     mark.setAttribute('aria-label', value ? '收起自绘标签侧栏' : '展开自绘标签侧栏');
     mark.setAttribute('aria-expanded', String(value));
     const settled = () => { if (expanded && !pointerInside()) scheduleCollapse(); };
-    if (layout) layout.resize(value ? 260 : 56, { animate, render, settled }); else render();
+    if (layout) layout.resize(value ? 260 : 56, { animate, render, settled, interrupt: immediate, capture: !immediate }); else render();
     if (!value) view.hideSearch();
   }
   function scheduleCollapse() {
-    clearTimeout(collapseTimer); collapseTimer = setTimeout(() => {
-      if (scrolling() || layout?.isAnimating() || pointerInside() || view.popup.contains(shadow.activeElement) || !palette.root.hidden || !menu.root.hidden) return;
+    // One deadline per exit, not one deadline per outside pointermove. Otherwise
+    // simply moving around the website postpones closing indefinitely.
+    if (collapseTimer || !expanded) return;
+    collapseTimer = setTimeout(() => {
+      collapseTimer = null;
+      if (scrolling() || layout?.isAnimating() || pointerInside() || !view.popup.hidden && view.popup.contains(shadow.activeElement) || !palette.root.hidden || !menu.root.hidden) return;
       setExpanded(false);
     }, 220);
   }
-  root.onmouseenter = () => { if (pointerInside()) { clearTimeout(collapseTimer); setExpanded(true); } };
+  root.onmouseenter = () => { if (pointerInside()) { clearTimeout(collapseTimer); collapseTimer = null; setExpanded(true); } };
   root.onmouseleave = () => { if (!pointerInside()) scheduleCollapse(); };
-  view.popup.addEventListener('mouseenter', () => { clearTimeout(collapseTimer); });
+  view.popup.addEventListener('mouseenter', () => { clearTimeout(collapseTimer); collapseTimer = null; });
   view.popup.addEventListener('mouseleave', scheduleCollapse);
   host.addEventListener('focusout', scheduleCollapse);
-  host.addEventListener('focusin', () => { clearTimeout(collapseTimer); });
+  host.addEventListener('focusin', () => { clearTimeout(collapseTimer); collapseTimer = null; });
   const outside = event => {
     trackPointer(event);
-    if (!event.composedPath().includes(host)) { view.hideSearch(true); palette.hide(); menu.hide(); scheduleCollapse(); }
+    if (!event.composedPath().includes(host)) {
+      view.hideSearch(); palette.hide(false); menu.hide();
+      // An explicit page click wins over hover/focus/scroll debounce and queued
+      // paint capture. Close only our UI; do not consume or move page focus.
+      setExpanded(false, true, true);
+    }
   };
   document.addEventListener('pointerdown', outside, true);
   const incoming = (message, _sender, respond) => {
@@ -162,7 +172,7 @@ function mount() {
   }
   document.addEventListener('visibilitychange', visibility);
   function cleanup() {
-    if (closed) return; closed = true; clearTimeout(collapseTimer); palette.dispose(); menu.destroy(); view.dispose(); layout?.dispose(); host.remove(); listeners.clear();
+    if (closed) return; closed = true; clearTimeout(collapseTimer); collapseTimer = null; palette.dispose(); menu.destroy(); view.dispose(); layout?.dispose(); host.remove(); listeners.clear();
     document.removeEventListener('visibilitychange', visibility); chrome.runtime.onMessage.removeListener(incoming);
     document.removeEventListener('pointermove',trackPointer,true); document.removeEventListener('scroll',pageScroll,true); document.removeEventListener('wheel',pageScroll,true); clearTimeout(scrollTimer);
     document.removeEventListener('pointerdown', outside, true); window.removeEventListener('resize', positionSearch);

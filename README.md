@@ -6,9 +6,9 @@
 
 **悬停侧栏 · 全局搜索 · 最近优先 · 按需开页 · 分组管理**
 
-[**⬇ 一键下载安装包 · 免编译**](https://github.com/BLUEONE-art/arclet/releases/download/v0.17.11/arclet-0.17.11.zip)　|　[**三步安装**](#三步安装)　|　[功能一览](#把这些-arc-风格体验带到-chrome)　|　[版本说明](https://github.com/BLUEONE-art/arclet/releases/tag/v0.17.11)
+[**⬇ 一键下载安装包 · 免编译**](https://github.com/BLUEONE-art/arclet/releases/download/v0.17.13/arclet-0.17.13.zip)　|　[**三步安装**](#三步安装)　|　[功能一览](#把这些-arc-风格体验带到-chrome)　|　[版本说明](https://github.com/BLUEONE-art/arclet/releases/tag/v0.17.13)
 
-**Chrome 128+ · v0.17.11 公开测试版 · 非商业使用许可**
+**Chrome 128+ · v0.17.13 公开测试版 · 非商业使用许可**
 
 </div>
 
@@ -18,11 +18,20 @@ Arclet（小弧）是一款轻量 Chrome 扩展：把散落的标签页收进侧
 
 > **下载一键完成，首次加载需要三步。** 当前通过 GitHub 分发，尚未上架 Chrome Web Store；不能像商店一样点击“添加到 Chrome”就自动安装。下面的成品 ZIP 无需 Node.js、无需编译，不需要运行安装脚本。
 
+## 0.17.13 更新
+
+- **点击正文及时收起**：不再因鼠标持续移动而反复重置倒计时；外点立即关闭搜索卡并优先收起侧栏，滚动延迟与旧动画回调不会把它重新撑开。
+- **固定导航不再重复偏移**：修正自动定位的嵌套固定容器被二次让位，避免收起后网站导航盖住正文。
+- **搜索先关闭，再开页**：单选和多选先关闭浮窗，再等待后台操作；按需开页与已有页面复用不变。
+- **已开分组页完整同步**：包含尚未公开的 0.17.12 修复，按当前窗口真实标签归属显示后台页和恢复页，组旁显示已开数量；未打开的收藏仍只在搜索中显示。
+
+原配色、常用入口、悬停动效及权限保持，无新增运行依赖、后台轮询或遥测。仍是公开测试版，复杂网站兼容与长期资源占用欢迎反馈。
+
 ## 三步安装
 
 ### 1. 下载并解压
 
-点击 **[⬇ 下载 Arclet 成品安装包](https://github.com/BLUEONE-art/arclet/releases/download/v0.17.11/arclet-0.17.11.zip)**，解压到一个长期保留的文件夹。根目录应能看到 `manifest.json`。
+点击 **[⬇ 下载 Arclet 成品安装包](https://github.com/BLUEONE-art/arclet/releases/download/v0.17.13/arclet-0.17.13.zip)**，解压到一个长期保留的文件夹。根目录应能看到 `manifest.json`。
 
 不要下载绿色 Code 菜单的源码 ZIP，也不要选择 Release 自动生成的 Source code 压缩包；它们是给开发者构建用的。
 
@@ -43,7 +52,7 @@ Arclet（小弧）是一款轻量 Chrome 扩展：把散落的标签页收进侧
 | 你喜欢的体验 | Arclet 怎么做 |
 | --- | --- |
 | **侧栏代替挤在一起的标签** | 默认 56px 单列图标，悬停展开 260px 名称；普通网页正文让位，离开后收起。顶部原生横向标签仍保留。 |
-| **有层级的工作分组** | Chrome 书签目录作为分组，支持父 / 子层级。只显示通过侧栏选开或已访问的工作页，不把整组网页一次性恢复。 |
+| **有层级的工作分组** | Chrome 书签目录作为分组，支持父 / 子层级。显示当前窗口实际打开的组成员（包括后台页与恢复页），组旁标注数量；未打开的收藏只在搜索里查看，不恢复整组。 |
 | **悬停搜索目录** | 组名旁弹出搜索卡，完整收藏目录只在这里查看；输入有焦点时仍能滚动和切换分组。 |
 | **只打开此刻需要的页面** | 点击哪页才开哪页，多选只打开勾选项。已有标签优先复用，不重复创建一组网页。 |
 | **全局搜索 / 命令入口** | 搜已开页面、书签、本机分组记录和最近使用网址；支持网址跳转、默认引擎搜索及标签操作命令。 |
@@ -143,6 +152,9 @@ npm run check:pins
 npm run check:jitter
 npm run check:drawn
 npm run check:startup
+npm run check:dismiss
+npm run check:live-tabs
+npm run check:transitions
 ```
 
 可通过 `BOOKMARK_CHROMIUM_EXECUTABLE` 指定 Chrome for Testing；不要使用日常 Chrome profile。测试只创建模拟页面 / 书签，结束后清理。

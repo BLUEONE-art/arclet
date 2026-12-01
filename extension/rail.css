@@ -44,6 +44,8 @@
 .ws-drawn .ws-folder { padding: 7px 10px; gap: 9px; min-height: 38px; border-radius: 7px; }
 .ws-drawn .ws-folder-icon { color: var(--accent); width: 21px; }
 .ws-drawn .ws-folder-name { font-weight: 500; }
+.ws-group-count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ws-drawn.is-compact .ws-group-count { visibility: hidden; }
 .ws-drawn .ws-group { padding-left: 0; }
 .ws-drawn .ws-group-head { padding: 0 0 0 min(calc(var(--depth, 0) * 18px), 72px); border-radius: 7px; }
 .ws-drawn .ws-group-tabs { padding-left: min(calc((var(--depth, 0) + 1) * 18px), 90px); }
